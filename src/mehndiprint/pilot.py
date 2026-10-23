@@ -32,15 +32,27 @@ def _merge_csv(new: pd.DataFrame, path: Path, key: str) -> pd.DataFrame:
     return new
 
 
+def _read_manifest(manifest: Path) -> pd.DataFrame:
+    """Manifests from the capture app store bare file names; resolve them next to the manifest."""
+    m = pd.read_csv(manifest, dtype={"hand": str, "torch": str}, keep_default_na=False)
+    base = Path(manifest).parent
+    m["path"] = [p if Path(p).is_absolute() else str(base / p) for p in m["path"]]
+    m["day"] = m["day"].astype(int)
+    m["repeat"] = m["repeat"].astype(int)
+    return m
+
+
 def crop_session(manifest: Path, treated_hand: str = "L", root: Path = SELFPILOT_DIR, detector=None) -> pd.DataFrame:
     from mehndiprint.hands import HandDetector
 
     detector = detector or HandDetector(num_hands=2)
-    m = pd.read_csv(manifest)
+    m = _read_manifest(manifest)
     m = m[m.shot.isin(["slap4", "thumb"])]
     rows = []
     for r in m.itertuples():
         img = cv2.imread(r.path, cv2.IMREAD_COLOR)
+        if img is None:
+            raise FileNotFoundError(r.path)
         hand = detector.largest(img)
         fingers = ("index", "middle", "ring", "little") if r.shot == "slap4" else ("thumb",)
         crops = crops_from_photo(img, hand, r.shot) if hand is not None else []
@@ -60,6 +72,8 @@ def crop_session(manifest: Path, treated_hand: str = "L", root: Path = SELFPILOT
                 "treated": int(r.hand == treated_hand and finger in STAINABLE_FINGERS),
                 "phone": r.phone, "torch": r.torch, "repeat": r.repeat, "ok": int(ok),
                 "fail_reason": "no_hand" if c is None else c.qc.get("reason", ""),
+                # QC only: MediaPipe's handedness is unreliable for palm-facing rear-camera shots
+                "mp_side": hand.side_rear_camera() if hand is not None else "",
                 **({k: v for k, v in c.qc.items() if k != "reason"} if c is not None else {}),
                 "path": str(path) if (c is not None and c.crop is not None) else "",
                 "split": "train" if r.day == 0 else "test",
@@ -70,7 +84,7 @@ def crop_session(manifest: Path, treated_hand: str = "L", root: Path = SELFPILOT
 
 
 def colorimetry_session(manifest: Path, treated_hand: str = "L", root: Path = SELFPILOT_DIR, detector=None):
-    m = pd.read_csv(manifest)
+    m = _read_manifest(manifest)
     m = m[m.shot == "color"]
     fingers, pairs = [], []
     for r in m.itertuples():

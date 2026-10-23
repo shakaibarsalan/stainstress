@@ -25,6 +25,11 @@ FINGER_LANDMARKS = {
 class Hand:
     landmarks: np.ndarray  # (21, 2) float, full-resolution pixels (x, y)
     score: float
+    label: str = ""        # MediaPipe handedness ("Left"/"Right"), which assumes a MIRRORED selfie image
+
+    def side_rear_camera(self) -> str:
+        """Anatomical hand for an un-mirrored rear-camera photo: MediaPipe's label flipped."""
+        return {"Left": "R", "Right": "L"}.get(self.label, "")
 
     def tip_dip(self, finger: str) -> tuple[np.ndarray, np.ndarray]:
         tip, dip, _ = FINGER_LANDMARKS[finger]
@@ -67,8 +72,8 @@ class HandDetector:
         hands = []
         for i, lms in enumerate(res.hand_landmarks):
             pts = np.array([[p.x * w, p.y * h] for p in lms], dtype=np.float64)
-            score = res.handedness[i][0].score if res.handedness else 1.0
-            hands.append(Hand(pts, float(score)))
+            cat = res.handedness[i][0] if res.handedness else None
+            hands.append(Hand(pts, float(cat.score) if cat else 1.0, cat.category_name if cat else ""))
         return hands
 
     def largest(self, img_bgr: np.ndarray) -> Hand | None:

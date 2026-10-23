@@ -36,6 +36,18 @@ def pad_square(img_bgr: np.ndarray) -> np.ndarray:
     return cv2.copyMakeBorder(img_bgr, top, s - h - top, left, s - w - left, cv2.BORDER_CONSTANT, value=0)
 
 
+def _embedding(out):
+    """transformers >= 5 returns a ModelOutput from get_*_features; older versions a tensor."""
+    import torch
+    if torch.is_tensor(out):
+        return out
+    for key in ("pooler_output", "text_embeds", "image_embeds"):
+        v = getattr(out, key, None)
+        if v is not None:
+            return v
+    return out[0]
+
+
 def _load_rgb(path: str):
     from PIL import Image
     img = cv2.imread(path, cv2.IMREAD_COLOR)
@@ -57,7 +69,7 @@ class SiglipZeroShot:
         with torch.no_grad():
             t = self.proc(text=LIVE_PROMPTS + ATTACK_PROMPTS, padding="max_length", max_length=64,
                           return_tensors="pt").to(self.device)
-            self.text = torch.nn.functional.normalize(self.model.get_text_features(**t), dim=-1)
+            self.text = torch.nn.functional.normalize(_embedding(self.model.get_text_features(**t)), dim=-1)
 
     def score_paths(self, paths: list[str], batch_size: int = 16) -> np.ndarray:
         torch = self.torch
@@ -66,7 +78,7 @@ class SiglipZeroShot:
             for i in range(0, len(paths), batch_size):
                 ims = [_load_rgb(p) for p in paths[i:i + batch_size]]
                 px = self.proc(images=ims, return_tensors="pt").to(self.device)
-                v = torch.nn.functional.normalize(self.model.get_image_features(**px), dim=-1)
+                v = torch.nn.functional.normalize(_embedding(self.model.get_image_features(**px)), dim=-1)
                 logits = v @ self.text.T * self.model.logit_scale.exp() + self.model.logit_bias
                 live = torch.logsumexp(logits[:, :self.n_live], dim=1)
                 att = torch.logsumexp(logits[:, self.n_live:], dim=1)

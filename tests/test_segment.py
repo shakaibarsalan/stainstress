@@ -53,6 +53,19 @@ def test_stained_tip_is_kept_and_neighbours_split():
     assert len(top) and np.median(top[:, 2]) < 175  # V of henna (160) rather than skin (200)
 
 
+def test_touching_fingers_split_by_landmark_territory():
+    img = np.zeros((1400, 1600, 3), np.uint8)
+    fingers = [((600.0, 300.0), (600.0, 540.0)), ((820.0, 270.0), (820.0, 510.0)), ((1040.0, 300.0), (1040.0, 540.0))]
+    for tip, dip in fingers:
+        draw_finger(img, tip, dip, width=240, colour=SKIN)  # 240 px wide, 220 px apart: no gap
+    tip, dip = map(np.array, fingers[1])
+    others = [tuple(map(np.array, f)) for i, f in enumerate(fingers) if i != 1]
+    alone = segment.crop_fingertip(img, tip, dip, finger="middle")
+    split = segment.crop_fingertip(img, tip, dip, finger="middle", neighbours=others)
+    assert split.ok, split.qc
+    assert split.qc["native_width_px"] <= 230 < alone.qc["native_width_px"]
+
+
 def test_too_small_finger_fails_cleanly():
     img = np.zeros((300, 300, 3), np.uint8)
     c = segment.crop_fingertip(img, np.array([150.0, 100.0]), np.array([150.0, 120.0]))

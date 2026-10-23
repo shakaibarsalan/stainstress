@@ -1,7 +1,10 @@
 """PAD-A: supervised CNN (timm, ImageNet init) trained on COLFISPOOF attacks vs bona fide.
 
 Variant M0 (no mitigation): geometric augmentation only. No hue / saturation
-jitter, because colour invariance is itself a mitigation (M1/M4) we test later.
+jitter, because colour invariance is itself a mitigation we test:
+  M1 stain augmentation of bona fide training crops, M2 test-time stain removal,
+  M3 = M1 + M2, M4 grayscale input (see mehndiprint.stain). M5 (condition-aware
+  threshold) is calibrated offline from the score tables.
 
 Runs on CPU for the self-pilot (MobileNetV3-S, ~7k images) and on Kaggle GPU
 for the main study. Writes model.pt, attack_scores.csv and bonafide_scores.csv.
@@ -81,15 +84,37 @@ def train(args) -> Path:
     bona = load_bonafide_manifest(Path(args.bonafide))
     if "ok" in bona.columns:
         bona = bona[bona.ok == 1].reset_index(drop=True)
-    if args.limit_attacks:
-        att = att.groupby("split", group_keys=False).apply(
-            lambda g: g.sample(min(len(g), args.limit_attacks), random_state=args.seed))
+    if args.limit_attacks:  # (groupby.apply drops the key column in pandas 3)
+        att = att.sample(frac=1.0, random_state=args.seed)
+        att = att[att.groupby("split").cumcount() < args.limit_attacks]
     if "split" not in bona.columns:
         raise ValueError("bona fide manifest needs a 'split' column (train / valid / test)")
 
     tr = pd.concat([att[att.split == "train"], bona[bona.split == "train"]], ignore_index=True)
     rng = random.Random(args.seed)
-    train_table = ImageTable(tr, augment=geometric_augment(rng))
+    geo = geometric_augment(rng)
+    stain_doc = None
+    if args.stain_model:
+        from mehndiprint.stain.model import load_model
+        stain_doc = load_model(args.stain_model)
+    test_tf = None
+    if args.mitigation in ("M1", "M3"):
+        from mehndiprint.stain import mitigations as mit
+        k = stain_doc["k_henna"] if stain_doc else None
+        sampler = mit.dose_sampler_from_pairs(args.dose_from) if args.dose_from else mit.uniform_dose_sampler(2, 16)
+        m1 = mit.bona_fide_only(mit.stain_augment(rng, k, sampler, p=args.stain_p))
+        train_table = mit.LabelledImageTable(tr, augment=mit.labelled(m1, geo))
+    elif args.mitigation == "M4":
+        from mehndiprint.stain import mitigations as mit
+        train_table = ImageTable(tr, augment=mit.compose(mit.grayscale(), geo))
+        test_tf = mit.grayscale()
+    else:
+        train_table = ImageTable(tr, augment=geo)
+    if args.mitigation in ("M2", "M3"):
+        from mehndiprint.stain.remove import StainRemover
+        if not stain_doc or "remover" not in stain_doc:
+            raise SystemExit("M2/M3 need --stain-model with a remover block (stain fit --unstained ...)")
+        test_tf = StainRemover.from_dict(stain_doc["remover"])
     # balanced classes: each class gets half the sampling mass
     w = np.where(tr["label"].to_numpy() == 1, 0.5 / max(1, tr.label.sum()), 0.5 / max(1, (1 - tr.label).sum()))
     sampler = WeightedRandomSampler(torch.as_tensor(w, dtype=torch.double), num_samples=len(tr), replacement=True)
@@ -111,7 +136,7 @@ def train(args) -> Path:
             loss.backward()
             opt.step()
             sched.step()
-            tot += float(loss) * len(y)
+            tot += loss.item() * len(y)
             n += len(y)
         log.append({"epoch": ep, "train_loss": tot / n})
         print(json.dumps(log[-1]), flush=True)
@@ -120,12 +145,12 @@ def train(args) -> Path:
     variant = args.variant
     rows = []
     eval_att = att[att.split.isin(["valid", "test"])]
-    s = score(model, ImageTable(eval_att), device, workers=args.workers)
+    s = score(model, ImageTable(eval_att, augment=test_tf), device, workers=args.workers)
     pd.DataFrame({
         "image_id": eval_att.image_id.values, "pai": eval_att.pai.values, "loo_group": eval_att.loo_group.values,
         "partition": eval_att.split.values, "system": "PAD-A", "variant": variant, "seed": args.seed, "score": s,
     }).to_csv(out / "attack_scores.csv", index=False)
-    s = score(model, ImageTable(bona), device, workers=args.workers)
+    s = score(model, ImageTable(bona, augment=test_tf), device, workers=args.workers)
     bona_out = bona.copy()
     bona_out["system"], bona_out["variant"], bona_out["seed"], bona_out["score"] = "PAD-A", variant, args.seed, s
     bona_out.to_csv(out / "bonafide_scores.csv", index=False)
@@ -146,6 +171,10 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--workers", type=int, default=0)
     p.add_argument("--limit-attacks", type=int, default=0, help="per split, for smoke tests")
+    p.add_argument("--mitigation", default="M0", choices=["M0", "M1", "M2", "M3", "M4"])
+    p.add_argument("--stain-model", help="JSON from `mehndiprint stain fit` (M2/M3 need its remover block)")
+    p.add_argument("--stain-p", type=float, default=0.5, help="M1: probability of staining a bona fide crop")
+    p.add_argument("--dose-from", help="M1: colorimetry_pairs.csv of training-fold subjects for the dose distribution")
     train(p.parse_args(argv))
 
 

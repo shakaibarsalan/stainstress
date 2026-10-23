@@ -79,8 +79,8 @@ def main():
     full = data.load_colfispoof
 
     def subset(*args, **kw):
-        df = full(*args, **kw)
-        return df.groupby("split", group_keys=False).apply(lambda g: g.sample(min(len(g), 150), random_state=0))
+        df = full(*args, **kw).sample(frac=1.0, random_state=0)
+        return df[df.groupby("split").cumcount() < 150]
 
     cli_mod = sys.modules["mehndiprint.cli"]
     data.load_colfispoof = subset

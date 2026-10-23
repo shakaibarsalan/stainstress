@@ -60,12 +60,16 @@ def find_slate(img: np.ndarray, max_side: int = 1400) -> Slate | None:
     h, w = img.shape[:2]
     s = min(1.0, max_side / max(h, w))
     small = cv2.resize(img, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA) if s < 1 else img
-    det = cv2.QRCodeDetector()
-    for candidate in (small, img) if s < 1 else (img,):
-        text, _, _ = det.detectAndDecode(candidate)
-        slate = Slate.parse(text)
-        if slate is not None:
-            return slate
+    # The classic detector misses some small version-1 codes that the ArUco-based one finds.
+    for det in (cv2.QRCodeDetector(), cv2.QRCodeDetectorAruco()):
+        for candidate in (small, img) if s < 1 else (img,):
+            try:
+                text, _, _ = det.detectAndDecode(candidate)
+            except cv2.error:
+                continue
+            slate = Slate.parse(text)
+            if slate is not None:
+                return slate
     return None
 
 

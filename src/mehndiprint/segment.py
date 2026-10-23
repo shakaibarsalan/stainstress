@@ -47,7 +47,36 @@ def rotate_upright(img: np.ndarray, tip: np.ndarray, dip: np.ndarray,
     M[1, 2] += mid_y - centre[1]
     out = cv2.warpAffine(img, M, (W, H), flags=cv2.INTER_LINEAR, borderValue=(0, 0, 0))
     tip_y, dip_y = above * L, above * L + L
-    return out, L, tip_y, dip_y
+    return out, L, tip_y, dip_y, M
+
+
+def _segment_distance(px: np.ndarray, a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Distance from points px (N, 2) to segment a-b."""
+    ab = b - a
+    t = np.clip(((px - a) @ ab) / max(float(ab @ ab), 1e-9), 0, 1)
+    return np.linalg.norm(px - (a + t[:, None] * ab), axis=1)
+
+
+def own_territory(shape, M: np.ndarray, own: tuple, neighbours: list[tuple], L: float) -> np.ndarray:
+    """Pixels of the window closer to this finger's axis than to any neighbouring finger's axis.
+    Splits fingers that touch, where no background gap exists between them."""
+    h, w = shape[:2]
+    ys, xs = np.mgrid[:h, :w]
+    px = np.c_[xs.ravel(), ys.ravel()].astype(np.float64)
+
+    def axis(tip, dip):
+        tip, dip = np.asarray(tip, float), np.asarray(dip, float)
+        v = (tip - dip) / max(np.linalg.norm(tip - dip), 1e-9)
+        pts = np.array([dip - 1.5 * L * v, tip + 0.3 * L * v])  # down the middle phalanx, past the tip
+        return cv2.transform(pts[None], M)[0]
+
+    a, b = axis(*own)
+    d_own = _segment_distance(px, a, b)
+    keep = np.ones(len(px), bool)
+    for tip, dip in neighbours:
+        na, nb = axis(tip, dip)
+        keep &= d_own <= _segment_distance(px, na, nb)
+    return keep.reshape(h, w)
 
 
 def foreground_mask(win_bgr: np.ndarray) -> np.ndarray:
@@ -85,11 +114,15 @@ def isolate_finger(mask: np.ndarray, axis_x: int, corridor: int) -> np.ndarray:
 
 
 def crop_fingertip(img_bgr: np.ndarray, tip: np.ndarray, dip: np.ndarray, finger: str = "",
-                   out_width: int = COLFISPOOF_WIDTH, below_dip: float = 0.12) -> FingerCrop:
-    win, L, tip_y, dip_y = rotate_upright(img_bgr, np.asarray(tip, float), np.asarray(dip, float))
+                   out_width: int = COLFISPOOF_WIDTH, below_dip: float = 0.12,
+                   neighbours: list[tuple] | None = None) -> FingerCrop:
+    """`neighbours`: (tip, dip) of the other fingers in the same photo, used to split touching fingers."""
+    win, L, tip_y, dip_y, M = rotate_upright(img_bgr, np.asarray(tip, float), np.asarray(dip, float))
     if L < 40:
         return FingerCrop(finger, False, qc={"reason": "finger_too_small", "L_px": L})
     fg = foreground_mask(win)
+    if neighbours:
+        fg &= own_territory(win.shape, M, (tip, dip), neighbours, L)
     finger_mask = isolate_finger(fg, win.shape[1] // 2, int(0.6 * L))
     bottom = int(min(win.shape[0], dip_y + below_dip * L))
     finger_mask[bottom:] = False
@@ -142,8 +175,10 @@ def roi_200x100(img_bgr: np.ndarray) -> np.ndarray:
 
 def crops_from_photo(img_bgr: np.ndarray, hand, shot: str) -> list[FingerCrop]:
     fingers = ("index", "middle", "ring", "little") if shot == "slap4" else ("thumb",)
+    all_fingers = ("thumb", "index", "middle", "ring", "little")
     out = []
     for f in fingers:
         tip, dip = hand.tip_dip(f)
-        out.append(crop_fingertip(img_bgr, tip, dip, finger=f))
+        others = [hand.tip_dip(o) for o in all_fingers if o != f]
+        out.append(crop_fingertip(img_bgr, tip, dip, finger=f, neighbours=others))
     return out
