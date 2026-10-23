@@ -89,14 +89,14 @@ class SiglipZeroShot:
 class QwenVLZeroShot:
     """Needs a GPU with ~16 GB (Kaggle 2xT4 with device_map='auto'). Not run on the laptop."""
 
-    def __init__(self, model_name: str = "Qwen/Qwen2.5-VL-7B-Instruct"):
+    def __init__(self, model_name: str = "Qwen/Qwen2.5-VL-7B-Instruct", dtype: str = "float16"):
         import torch
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
         self.torch = torch
         self.proc = AutoProcessor.from_pretrained(model_name, min_pixels=224 * 224, max_pixels=448 * 448)
         self.model = AutoModelForImageTextToText.from_pretrained(
-            model_name, torch_dtype=torch.float16, device_map="auto").eval()
+            model_name, torch_dtype=getattr(torch, dtype), device_map="auto").eval()  # T4 has no bf16
         tok = self.proc.tokenizer
         self.ids = [tok.encode(c, add_special_tokens=False)[0] for c in ("A", "B")]
 

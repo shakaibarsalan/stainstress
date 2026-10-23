@@ -11,6 +11,7 @@
   train-pada                       supervised PAD-A (see pad_a.py for options, incl. --mitigation M0-M4)
   stain fit|stress|remove          henna stain model, StainStress synthetic test, M2 removal
   import-zip                       unpack a capture-app (PWA) zip into clean/D<day>/<phone>/
+  match genuine|impostor|quality|summary   E4 matching: Attendify (deployed) or SourceAFIS (--extra match)
   g0                               self-pilot go / no-go report
 """
 
@@ -266,6 +267,8 @@ def main(argv=None):
     s.set_defaults(f=None)
     s = sub.add_parser("stain", add_help=False)
     s.set_defaults(f=None)
+    s = sub.add_parser("match", add_help=False)
+    s.set_defaults(f=None)
 
     s = sub.add_parser("import-zip")
     s.add_argument("zip")
@@ -284,6 +287,9 @@ def main(argv=None):
     if args.cmd == "stain":
         from mehndiprint.stain import cli as stain_cli
         return stain_cli.main(rest)
+    if args.cmd == "match":
+        from mehndiprint.match import cli as match_cli
+        return match_cli.main(rest)
     if rest:
         p.error(f"unrecognized arguments: {rest}")
     args.f(args)

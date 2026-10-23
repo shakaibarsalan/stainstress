@@ -84,6 +84,9 @@ def train(args) -> Path:
     bona = load_bonafide_manifest(Path(args.bonafide))
     if "ok" in bona.columns:
         bona = bona[bona.ok == 1].reset_index(drop=True)
+    if "dose" not in bona.columns:  # colorimetry_pairs.csv sits next to the crops manifest
+        from mehndiprint.pilot import attach_dose
+        bona = attach_dose(bona, Path(args.bonafide).parent)
     if args.limit_attacks:  # (groupby.apply drops the key column in pandas 3)
         att = att.sample(frac=1.0, random_state=args.seed)
         att = att[att.groupby("split").cumcount() < args.limit_attacks]
@@ -148,11 +151,13 @@ def train(args) -> Path:
     s = score(model, ImageTable(eval_att, augment=test_tf), device, workers=args.workers)
     pd.DataFrame({
         "image_id": eval_att.image_id.values, "pai": eval_att.pai.values, "loo_group": eval_att.loo_group.values,
-        "partition": eval_att.split.values, "system": "PAD-A", "variant": variant, "seed": args.seed, "score": s,
+        "partition": eval_att.split.values, "system": args.system, "variant": variant, "seed": args.seed, "score": s,
+        "protocol": args.protocol,
     }).to_csv(out / "attack_scores.csv", index=False)
     s = score(model, ImageTable(bona, augment=test_tf), device, workers=args.workers)
     bona_out = bona.copy()
-    bona_out["system"], bona_out["variant"], bona_out["seed"], bona_out["score"] = "PAD-A", variant, args.seed, s
+    bona_out["system"], bona_out["variant"], bona_out["seed"], bona_out["score"] = args.system, variant, args.seed, s
+    bona_out["protocol"] = args.protocol
     bona_out.to_csv(out / "bonafide_scores.csv", index=False)
     (out / "train_log.json").write_text(json.dumps({"args": vars(args), "log": log}, indent=1))
     return out
@@ -164,6 +169,7 @@ def main(argv=None):
     p.add_argument("--out", required=True)
     p.add_argument("--protocol", default="baseline")
     p.add_argument("--arch", default="mobilenetv3_small_100")
+    p.add_argument("--system", default="PAD-A", help="label in the score tables; use one label per architecture")
     p.add_argument("--variant", default="v0-M0")
     p.add_argument("--epochs", type=int, default=6)
     p.add_argument("--batch-size", type=int, default=64)
