@@ -3,6 +3,7 @@
   genuine    D0-enrolled genuine comparisons (D0 leave-one-out + every later-day probe)
   impostor   cross-subject comparisons, same finger position and phone (none for one subject)
   quality    Attendify's production quality gate per crop (feeds the FTA analysis)
+  nfiq2      NIST NFIQ 2 per crop (needs the nfiq2 executable on PATH or NFIQ2_EXE)
   summary    FNMR@FMR, EER, DiD MixedLM, TOST, FTA McNemar, per-day pilot table
 
 Default outputs sit next to the manifest: match/<matcher>/{genuine,impostor,summary}.csv,
@@ -70,6 +71,14 @@ def cmd_quality(a):
     _write(df, Path(a.out or _default(a, "quality")), {"provenance": m.provenance, "n": len(df)})
 
 
+def cmd_nfiq2(a):
+    from mehndiprint.match import quality
+    df = quality.nfiq2_table(pd.read_csv(a.crops))
+    print(f"scored {int(df['nfiq2'].notna().sum())}/{len(df)}" if len(df) else "no crops")
+    out = Path(a.out or Path(a.crops).parent / "match" / "nfiq2.csv")
+    _write(df, out, {"tool": quality.nfiq2_exe(), "n": len(df)})
+
+
 def cmd_summary(a):
     from mehndiprint.match import metrics
     crops = pd.read_csv(a.crops)
@@ -98,7 +107,7 @@ def main(argv=None):
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, fn in (("genuine", cmd_genuine), ("impostor", cmd_impostor),
-                     ("quality", cmd_quality), ("summary", cmd_summary)):
+                     ("quality", cmd_quality), ("nfiq2", cmd_nfiq2), ("summary", cmd_summary)):
         s = sub.add_parser(name)
         s.add_argument("--crops", required=True, help="crops_manifest.csv")
         s.add_argument("--matcher", choices=["attendify", "sourceafis"], default="attendify")
