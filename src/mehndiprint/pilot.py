@@ -89,7 +89,7 @@ def colorimetry_session(manifest: Path, treated_hand: str = "L", root: Path = SE
     fingers, pairs = [], []
     for r in m.itertuples():
         res = measure_colorimetry(cv2.imread(r.path, cv2.IMREAD_COLOR), detector=detector)
-        meta = {"src_image_id": r.image_id, "day": r.day, "phone": r.phone, "ok": res["ok"],
+        meta = {"src_image_id": r.image_id, "subject": r.subject, "day": r.day, "phone": r.phone, "ok": res["ok"],
                 "ppi": res.get("ppi_card_plane"), "corr_residual_de00": res.get("correction_residual_de00"),
                 "n_hands": res.get("n_hands", 0)}
         for f in res["fingers"]:
@@ -106,21 +106,36 @@ def colorimetry_session(manifest: Path, treated_hand: str = "L", root: Path = SE
     return f_df, p_df
 
 
-def dose_by_day(root: Path = SELFPILOT_DIR) -> pd.DataFrame:
-    """Median mirror Delta-E00 over stainable fingers and phones, per day."""
+def _pairs(root: Path) -> pd.DataFrame:
     p = pd.read_csv(root / "colorimetry_pairs.csv")
-    p = p[p.finger.isin(STAINABLE_FINGERS)]
-    return p.groupby(["day", "finger"])["de00"].median().reset_index()
+    if "subject" not in p.columns:  # tables written before the subject column existed: the one pilot subject
+        p["subject"] = SUBJECT
+    return p[p.finger.isin(STAINABLE_FINGERS)]
+
+
+def dose_by_subject_day(root: Path = SELFPILOT_DIR) -> pd.DataFrame:
+    """Per (subject, day, finger): median mirror Delta-E00 over that session's colorimetry frames
+    (prereg 4.2, the `dose` of every treated image of that subject, day and finger)."""
+    return _pairs(root).groupby(["subject", "day", "finger"])["de00"].median().reset_index()
+
+
+def dose_by_day(root: Path = SELFPILOT_DIR) -> pd.DataFrame:
+    """Per (day, finger): median over subjects of the per-subject dose. With the one-subject
+    pilot this is that subject's dose; G0 then takes the median over fingers."""
+    return dose_by_subject_day(root).groupby(["day", "finger"])["de00"].median().reset_index()
 
 
 def attach_dose(crops: pd.DataFrame, root: Path = SELFPILOT_DIR) -> pd.DataFrame:
+    """dose = the (subject, day, finger) mirror Delta-E00 for treated crops, 0 for control crops and D0,
+    NaN for a treated crop whose (subject, day, finger) has no colorimetry value."""
     path = root / "colorimetry_pairs.csv"
     crops = crops.copy()
     crops["dose"] = 0.0
     if path.exists():
-        d = dose_by_day(root).set_index(["day", "finger"])["de00"]
-        t = crops.treated == 1
-        crops.loc[t, "dose"] = [d.get((day, f), np.nan) for day, f in zip(crops.loc[t, "day"], crops.loc[t, "finger"])]
+        d = dose_by_subject_day(root).set_index(["subject", "day", "finger"])["de00"]
+        t = (crops.treated == 1) & (crops.day > 0)
+        keys = zip(crops.loc[t, "subject"], crops.loc[t, "day"], crops.loc[t, "finger"])
+        crops.loc[t, "dose"] = [d.get(k, np.nan) for k in keys]
     return crops
 
 
