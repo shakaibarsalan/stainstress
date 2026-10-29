@@ -19,6 +19,15 @@ from mehndiprint.schema import STAINABLE_FINGERS
 # PAD-D (minus a kNN distance) and PAD-E-siglip2 (a logit difference) are unbounded and stay untransformed.
 BOUNDED_SYSTEMS = ("PAD-A", "PAD-B", "PAD-C", "PAD-E-qwen25vl")
 LOGIT_EPS = 1e-4  # scores are clipped to [eps, 1 - eps] before the logit
+# Labels written by other tools -> the preregistered label (kaggle/padE_qwen_vl.ipynb writes "PAD-E-qwen").
+SYSTEM_ALIASES = {"PAD-E-qwen": "PAD-E-qwen25vl"}
+
+
+def canonical_systems(df: pd.DataFrame) -> pd.DataFrame:
+    """Copy of `df` with `system` labels mapped through SYSTEM_ALIASES."""
+    if "system" not in df.columns or not df["system"].isin(list(SYSTEM_ALIASES)).any():
+        return df
+    return df.assign(system=df["system"].replace(SYSTEM_ALIASES))
 
 
 def treated_hand_by_subject(bona: pd.DataFrame) -> pd.Series:
@@ -73,7 +82,8 @@ def select_configuration(bona: pd.DataFrame, attacks: pd.DataFrame, variant=None
     """Restrict both tables to one (variant, seed) and the attacks to `partition`.
 
     Raises if any system is left with more than one (variant, seed) configuration, so that
-    seeds or variants are never pooled silently."""
+    seeds or variants are never pooled silently. System labels are mapped through SYSTEM_ALIASES."""
+    bona, attacks = canonical_systems(bona), canonical_systems(attacks)
     if variant is not None:
         bona, attacks = bona[bona.variant == variant], attacks[attacks.variant == variant]
     if seed is not None:
@@ -158,7 +168,7 @@ def did_mixed_model(bona: pd.DataFrame, logit: bool | None = None, full: bool = 
     `res.optimizer`; the warnings of every attempt are in `res.convergence_warnings` (verbatim)."""
     import statsmodels.formula.api as smf
 
-    d = bona[bona.finger.isin(STAINABLE_FINGERS)].copy()
+    d = canonical_systems(bona[bona.finger.isin(STAINABLE_FINGERS)]).copy()
     if logit is None:
         systems = d["system"].unique() if "system" in d else []
         if len(systems) != 1:

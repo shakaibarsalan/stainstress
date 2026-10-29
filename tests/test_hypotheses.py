@@ -198,3 +198,10 @@ def test_stainstress_validation():
     assert r["median_rho"] > 0.8 and r["kendall_tau"] == pytest.approx(1.0) and r["supported"]
     shuffled = pd.DataFrame(rows).assign(pred_bpcer=lambda d: rng.permutation(d.pred_bpcer.to_numpy()))
     assert not hy.stainstress_validation(shuffled, n_boot=300)["supported"]
+
+
+def test_notebook_label_is_mapped_to_prereg_label():
+    bona = simulate.simulate_cohort(4, phones=("P1",), repeats=1, system="PAD-E-qwen")
+    att = simulate.simulate_attacks(500, system="PAD-E-qwen")
+    assert analysis.primary_endpoint(bona, att, n_boot=100).system.tolist() == ["PAD-E-qwen25vl"]
+    assert analysis.did_mixed_model(bona.assign(score=bona.score.clip(0, 1))).logit is True
