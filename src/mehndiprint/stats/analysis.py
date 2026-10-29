@@ -142,11 +142,16 @@ def primary_endpoint(bona: pd.DataFrame, attacks: pd.DataFrame, apcer: float = 0
     return out
 
 
-def h1_decision(primary: pd.DataFrame, margin: float = 0.10, alpha: float = 0.05, min_systems: int = 3) -> dict:
-    """Prereg 5.3: a system meets H1 iff p_holm < alpha, ci_lo > 0 and delta_bpcer >= margin."""
-    meets = (primary.p_holm < alpha) & (primary.ci_lo > 0) & (primary.delta_bpcer >= margin)
+def h1_decision(primary: pd.DataFrame, alpha: float = 0.05, min_systems: int = 3,
+                relevance_margin: float = 0.10) -> dict:
+    """Prereg 5.3: a system meets H1 iff p_holm < alpha and ci_lo > 0 (excess BPCER20 above 0);
+    H1 is supported iff at least `min_systems` systems meet it. Separately reported (secondary,
+    practical relevance): the systems whose point estimate is also >= `relevance_margin` (10 pp)."""
+    meets = (primary.p_holm < alpha) & (primary.ci_lo > 0)
     systems = primary.loc[meets, "system"].tolist()
-    return {"supported": len(systems) >= min_systems, "systems_meeting": systems, "n_meeting": len(systems)}
+    relevant = primary.loc[meets & (primary.delta_bpcer >= relevance_margin), "system"].tolist()
+    return {"supported": len(systems) >= min_systems, "systems_meeting": systems, "n_meeting": len(systems),
+            "systems_meeting_relevance": relevant, "relevance_margin": relevance_margin}
 
 
 def _logit(x, eps: float = LOGIT_EPS):

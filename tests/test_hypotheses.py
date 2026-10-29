@@ -51,9 +51,10 @@ def test_primary_endpoint_halts_on_frozen_threshold_mismatch():
 
 def test_h1_decision_counts_systems():
     p = pd.DataFrame({"system": list("ABCDE"), "p_holm": [0.01, 0.01, 0.01, 0.2, 0.01],
-                      "ci_lo": [0.05, 0.02, 0.01, 0.0, -0.01], "delta_bpcer": [0.2, 0.15, 0.1, 0.3, 0.2]})
+                      "ci_lo": [0.05, 0.02, 0.01, 0.0, -0.01], "delta_bpcer": [0.2, 0.15, 0.05, 0.3, 0.2]})
     d = analysis.h1_decision(p)
     assert d["systems_meeting"] == ["A", "B", "C"] and d["supported"]
+    assert d["systems_meeting_relevance"] == ["A", "B"]  # C: significant, but below 10 pp
 
 
 def test_full_did_model_recovers_effect_and_converges():
@@ -118,15 +119,18 @@ def test_h3_and_h7():
 
 
 def test_h7_placebo_equivalence_and_stained_thumb():
-    # enough thumb crops per subject and arm (3 phones x 2 torch x 3 repeats) for a +/-3 pp margin
+    # 18 thumb crops per subject and hand at D1 (3 phones x 2 torch x 3 repeats), as now registered
     bona = simulate.simulate_cohort(40, effect=0.3, seed=7)
     att = simulate.simulate_attacks(2000, seed=7)
-    assert hy.h7_placebo(bona, att, ["SIM"], n_boot=1000)["supported"] is True
+    r = hy.h7_placebo(bona, att, ["SIM"], n_boot=1000)
+    assert r["supported"] is True and r["margin"] == 0.05
+    assert r["per_system"]["SIM"]["score_equivalent"] is True
     th = analysis.treated_hand_by_subject(bona)
     hit = (bona.finger == "thumb") & (bona.hand.values == th.reindex(bona.subject).values) & (bona.day == 1)
     stained = bona.copy()
     stained.loc[hit, "score"] -= 0.4
-    assert hy.h7_placebo(stained, att, ["SIM"], n_boot=1000)["supported"] is False
+    r = hy.h7_placebo(stained, att, ["SIM"], n_boot=1000)
+    assert r["supported"] is False and r["per_system"]["SIM"]["score_equivalent"] is False
 
 
 # ---------------------------------------------------------------- H4

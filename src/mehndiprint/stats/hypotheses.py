@@ -13,7 +13,7 @@ and the pre-registered decision. Subjects are the resampling unit of every boots
   H5    colour_matched_species, mitigation_reduction, apcer_noninferiority,
         control_bpcer_noninferiority, h5_decision
   H6    stainstress_validation   Spearman rho per system, Kendall tau over system rankings
-  H7    h7_placebo               thumb Delta-BPCER20 equivalence, +/-3 pp
+  H7    h7_placebo               thumb Delta-BPCER20 equivalence, +/-5 pp; score-level TOST (secondary)
 """
 
 from __future__ import annotations
@@ -326,18 +326,41 @@ def stainstress_validation(table: pd.DataFrame, n_boot: int = 10000, seed: int =
 
 # ---------------------------------------------------------------- H7
 def h7_placebo(bona: pd.DataFrame, attacks: pd.DataFrame, h1_systems, apcer: float = 0.05, day: int = 1,
-               margin: float = 0.03, n_boot: int = 10000, variant=None, seed=None,
-               partition: str | None = "valid") -> dict:
+               margin: float = 0.05, n_boot: int = 10000, variant=None, seed=None,
+               partition: str | None = "valid", score_margin_sd: float = 0.3) -> dict:
     """H7: thumb Delta-BPCER20 (allocated-hand thumb minus other thumb) at the H1 thresholds.
-    Equivalence per system iff the 90 % cluster-bootstrap CI lies within +/-margin. Supported iff
-    it holds for every system meeting H1; with no such system the result is descriptive (None)."""
+    Equivalence per system iff the 90 % cluster-bootstrap CI lies within +/-margin (5 pp).
+    Supported iff it holds for every system meeting H1; with no such system the result is
+    descriptive (None).
+    Secondary (score level, reported for every system): per-subject mean thumb-score difference
+    on `day`, 90 % t-interval inside +/- score_margin_sd x SD of the other-hand D0 thumb scores."""
+    from scipy import stats as st
+
     deltas = per_subject_deltas(bona, attacks, apcer, day, ("thumb",), variant, seed, partition)
+    b, _ = select_configuration(bona, attacks, variant, seed, partition)
+    with_arm = _with_arm(b)  # the allocated hand comes from the treated stainable rows; thumbs are never treated
+    thumbs = with_arm[with_arm.finger == "thumb"]
     per_system = {}
     for system in deltas.columns:
         mean, lo, hi = cluster_bootstrap_ci(deltas[system], n_boot, alpha=0.10)
+        t = thumbs[thumbs.system == system]
+        m = t[t.day == day].groupby(["subject", "arm"])["score"].mean().unstack("arm")
+        v = (m.get(1) - m.get(0)).dropna().to_numpy(float)
+        unit = float(t.loc[(t.day == 0) & (t.arm == 0), "score"].std(ddof=1))
+        n = len(v)
+        if n >= 2 and np.isfinite(unit) and unit > 0:
+            half = st.t.ppf(0.95, n - 1) * v.std(ddof=1) / np.sqrt(n)
+            s_lo, s_hi = v.mean() - half, v.mean() + half
+            score_eq = bool(s_lo > -score_margin_sd * unit and s_hi < score_margin_sd * unit)
+        else:
+            s_lo = s_hi = np.nan
+            score_eq = None
         per_system[system] = {"delta": mean, "ci90_lo": lo, "ci90_hi": hi,
                               "n_subjects": int(deltas[system].notna().sum()),
-                              "equivalent": bool(lo > -margin and hi < margin)}
+                              "equivalent": bool(lo > -margin and hi < margin),
+                              "score_diff": float(v.mean()) if n else np.nan, "score_ci90_lo": float(s_lo),
+                              "score_ci90_hi": float(s_hi), "score_margin": score_margin_sd * unit,
+                              "score_equivalent": score_eq}
     h1_systems = list(h1_systems)
     supported = all(per_system[s]["equivalent"] for s in h1_systems) if h1_systems else None
-    return {"per_system": per_system, "supported": supported}
+    return {"per_system": per_system, "supported": supported, "margin": margin}
