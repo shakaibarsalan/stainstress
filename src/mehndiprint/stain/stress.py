@@ -103,4 +103,57 @@ def run_stress(manifest, out_dir, k=None, levels=STRESS_LEVELS, seed: int = 0, s
     return out
 
 
-__all__ = ["STRESS_LEVELS", "select_unstained", "run_stress"]
+def run_matched(manifest, dose_table: pd.DataFrame, out_dir, k_by_subject, day: int = 1, seed: int = 0,
+                furrow_pool: bool = True, tol: float = 0.05) -> pd.DataFrame:
+    """H6 StainStress prediction: stain each subject's D0 allocated-hand stainable-finger crops to that
+    subject's measured dose on `day` for the same finger (prereg 5.4, H6).
+
+    dose_table: columns subject, day, finger, de00 (`pilot.dose_by_subject_day`).
+    k_by_subject: {subject: k_henna} from a stain model fitted on the OTHER folds, or one vector for all.
+    Output rows copy the source crop and set day = `day`, treated = 1, split = "stainstress",
+    dose = achieved pad Delta-E00, target_dose; written to <out_dir>/stainstress_manifest.csv.
+    (subject, finger) pairs with no measured dose are skipped and listed in stainstress_meta.json."""
+    from mehndiprint.schema import STAINABLE_FINGERS
+
+    manifest, out_dir = Path(manifest), Path(out_dir)
+    df = pd.read_csv(manifest)
+    ok = df["ok"].fillna(0).astype(int) == 1 if "ok" in df.columns else pd.Series(True, index=df.index)
+    src = df[ok & (df["day"] == 0) & (df["treated"] == 1) & df["finger"].isin(STAINABLE_FINGERS)
+             & (df["path"].fillna("").astype(str).str.len() > 0)]
+    target = dose_table[dose_table["day"] == day].set_index(["subject", "finger"])["de00"]
+    rows, skipped, failures = [], [], []
+    for r in src.to_dict("records"):
+        key = (r["subject"], r["finger"])
+        if key not in target.index or not np.isfinite(target[key]):
+            skipped.append({"image_id": r["image_id"], "subject": r["subject"], "finger": r["finger"]})
+            continue
+        k = k_by_subject[r["subject"]] if isinstance(k_by_subject, dict) else k_by_subject
+        img = cv2.imread(str(_resolve(str(r["path"]), manifest.parent)), cv2.IMREAD_COLOR)
+        if img is None:
+            failures.append({"image_id": r["image_id"], "reason": "unreadable"})
+            continue
+        lvl = float(target[key])
+        res = stain_to_target(img, None, unit(k), lvl, _rng_for(seed, r["image_id"], lvl), furrow_pool, tol=tol)
+        new_id = f"{r['image_id']}_sm{day}"
+        d = out_dir / "images" / str(r["subject"])
+        d.mkdir(parents=True, exist_ok=True)
+        path = d / f"{new_id}.png"
+        cv2.imwrite(str(path), res.img)
+        row = dict(r)
+        if "src_image_id" in row:
+            row["src_photo_id"] = row["src_image_id"]
+        row.update({"image_id": new_id, "src_image_id": r["image_id"], "path": str(path), "day": day,
+                    "session": f"D{day}", "treated": 1, "split": "stainstress", "dose": round(res.de00, 4),
+                    "target_dose": round(lvl, 4), "stress_reached": int(res.reached), "stress_seed": seed})
+        rows.append(row)
+    out = pd.DataFrame(rows)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out.to_csv(out_dir / "stainstress_manifest.csv", index=False)
+    meta = {"day": day, "seed": seed, "source_manifest": str(manifest), "n_source": int(len(src)),
+            "n_rows": int(len(out)), "skipped_no_dose": skipped, "failures": failures,
+            "n_not_reached": int((out["stress_reached"] == 0).sum()) if len(out) else 0}
+    (out_dir / "stainstress_meta.json").write_text(json.dumps(meta, indent=1, default=str), encoding="utf-8")
+    return out
+
+
+__all__ = ["STRESS_LEVELS", "select_unstained", "run_stress", "run_matched"]
