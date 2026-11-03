@@ -166,6 +166,9 @@ def did_mixed_model(bona: pd.DataFrame, logit: bool | None = None, full: bool = 
     full=True (research plan, G(a)):
       y ~ arm * post + C(day) + C(torch) + C(phone) + C(finger) + C(hand)
           + (1 + arm | subject) + (1 | subject:finger)
+    The `post` main effect is the sum of the C(day) dummies, so it is left out of the fitted
+    formula (`arm + arm:post`); the `arm:post` estimate is unchanged. Keeping it makes the
+    fixed-effect matrix singular, and some BLAS builds then raise LinAlgError.
     full=False: the reduced model without C(hand) and the subject:finger component.
     y = logit(score) when `logit` is True; None means True for BOUNDED_SYSTEMS.
     Fitted by REML in statsmodels MixedLM with L-BFGS; if that does not converge, the fit is
@@ -183,7 +186,7 @@ def did_mixed_model(bona: pd.DataFrame, logit: bool | None = None, full: bool = 
     d["arm"] = (d.hand.values == treated_hand.reindex(d.subject).values).astype(int)
     d["post"] = (d.day > 0).astype(int)
     d["y"] = _logit(d["score"]) if logit else d["score"]
-    formula = "y ~ arm * post + C(day) + C(torch) + C(phone) + C(finger)"
+    formula = "y ~ arm + arm:post + C(day) + C(torch) + C(phone) + C(finger)"
     kw = {}
     if full:
         formula += " + C(hand)"
