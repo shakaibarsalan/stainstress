@@ -4,12 +4,16 @@ raw/<D?>/<phone>/*.jpg  ->  clean/<D?>/<phone>/<hand>_<shot>_<torch>_r<k>.jpg + 
 
 * Photos are ordered by EXIF capture time (file name as tie-breaker).
 * A photo containing a MehndiPrint QR slate switches the current block.
+* VOID: photos after a VOID slate are ignored until the next slate. If that next slate is the
+  block that was active when VOID was shown, the cancelled attempt is dropped and the redo is
+  numbered from 1 again. This is how a LENS block (photo order = finger) is retaken.
 * Pixels are rotated upright (EXIF orientation) and re-encoded as JPEG q95 with
   NO metadata: GPS, serial numbers and timestamps never leave this step. Only the
   phone model and the capture time are copied into the manifest.
 """
 
 import csv
+import warnings
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -92,28 +96,52 @@ def ingest_folder(raw_dir: Path, out_dir: Path, subject: str, day: int, phone: s
     current: Slate | None = None
     counts: dict[tuple, int] = {}
     rows: list[Row] = []
+    attempt: list[Row] = []                    # rows taken since the current block's slate
+    voided: tuple[tuple, list[Row]] | None = None  # block cancelled by the last VOID, and its rows
     for dt, name, path, model in stamped:
         img = load_upright(path)
         slate = find_slate(img)
         if slate is not None:
-            current = slate
+            if slate.shot == "void":
+                if current is not None and current.shot != "void":
+                    voided = (_block_key(current), attempt)
+            else:
+                if voided is not None and _block_key(slate) == voided[0]:
+                    drop = {id(r) for r in voided[1]}
+                    rows = [r for r in rows if id(r) not in drop]
+                    for r in voided[1]:
+                        Path(r.path).unlink(missing_ok=True)
+                    counts[voided[0]] -= len(voided[1])
+                voided = None
+            current, attempt = slate, []
             continue
         if current is None or current.shot == "void":
             continue
-        key = (current.hand, current.shot, current.torch)
+        key = _block_key(current)
         counts[key] = counts.get(key, 0) + 1
         k = counts[key]
         stem = f"{current.hand or 'both'}_{current.shot}_{current.torch or 'na'}_r{k}"
         dst = out_dir / f"{stem}.jpg"
         cv2.imwrite(str(dst), img, [cv2.IMWRITE_JPEG_QUALITY, 95])  # cv2 writes no EXIF
-        rows.append(Row(
+        row = Row(
             image_id=f"{subject}_D{day}_{phone}_{stem}", subject=subject, day=day, phone=phone,
             phone_model=model, hand=current.hand, shot=current.shot, torch=current.torch, repeat=k,
             captured_at=dt.isoformat(timespec="seconds"), src_name=name,
             width=img.shape[1], height=img.shape[0], path=str(dst),
-        ))
+        )
+        rows.append(row)
+        attempt.append(row)
+    for (hand, shot, _), n in counts.items():
+        if shot == "lens" and n > 4:
+            warnings.warn(f"{phone}: the {hand} LENS block has {n} photos; only photos 1-4 map to "
+                          "fingers. To retake a lens block, photograph VOID, then the same LENS slate, "
+                          "then all 4 photos again.", stacklevel=2)
     write_manifest(rows, out_dir / "manifest.csv")
     return rows
+
+
+def _block_key(s: Slate) -> tuple:
+    return (s.hand, s.shot, s.torch)
 
 
 def write_manifest(rows: list[Row], path: Path) -> None:

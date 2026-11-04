@@ -4,6 +4,9 @@ Before each block of photos the researcher photographs a slate with the same
 phone. Ingestion reads the QR code and labels every following photo with that
 block's condition until the next slate. Retakes are harmless: every photo after
 a slate belongs to that block, and the repeat number is counted automatically.
+The exception is a LENS block, where photo order is the finger label: to retake
+it, photograph VOID, then the same LENS slate, then all 4 photos again (the
+cancelled attempt is dropped and the redo is numbered from 1).
 """
 
 from dataclasses import dataclass
@@ -30,7 +33,8 @@ class Slate:
 
     def label(self) -> str:
         if self.shot in ("color", "void"):
-            return {"color": "COLOUR CARD (both hands)", "void": "VOID: ignore next photos"}[self.shot]
+            return {"color": "COLOUR CARD | both hands",
+                    "void": "VOID | skip next photos | redo = same slate"}[self.shot]
         hand = {"L": "LEFT", "R": "RIGHT"}[self.hand]
         what = {"slap4": "4 FINGERS", "thumb": "THUMB", "lens": "LENS: index>little"}[self.shot]
         return f"{hand} {what} | FLASH {self.torch.upper()}"
