@@ -9,8 +9,12 @@ GO if all of
   (2) dose   : median Delta-E00 >= 5 at D1 and >= 2 at D7
   (3) room   : control BPCER20 < 30 % for >= 2 systems
   (4) pipeline: >= 95 % of stained crops segment
-INTERMEDIATE: best system shift 0.3-1.0 SD or d_bpcer 3-10 pp.
-NO-GO: every system shift < 0.3 SD and d_bpcer < 3 pp while Delta-E00 >= 5.
+Otherwise, in this order:
+REDO_STAIN: median Delta-E00 at D1 < 5 (the stain did not take).
+NO-GO: no system reaches shift_sd >= 0.3 or d_bpcer >= 3 pp.
+INTERMEDIATE: every other case, e.g. a weak effect, or a strong effect with a failed dose,
+  room or pipeline check. Before D7 photos exist the D7 dose is 0, so a report run after D1
+  alone can never say GO; rerun `g0 --day 1` after D7 for the decision.
 """
 
 import numpy as np
