@@ -202,16 +202,28 @@ def main():
         lv = np.array(sorted(row.dropna().index), float)
         b = row.dropna().reindex(lv).values
         pred = float(np.interp(dose1, lv, b) - b[0]) if lv[0] == 0 else float("nan")
+        # paired bootstrap over source crops (2,000 resamples) for the predicted excess
+        sc = pd.read_csv(ROOT / variants[v] / f"{s}.csv")
+        sc = fingers(sc[sc.src_split == "test"])
+        wide = sc.pivot_table(index="src_crop_id", columns="stress_level", values="score")
+        rej = (wide < thr[s]).astype(float)
+        cols = np.array(sorted(rej.columns), float)
+        rng = np.random.default_rng(0)
+        boots = []
+        for _ in range(2000):
+            m = rej.iloc[rng.integers(0, len(rej), len(rej))].mean().reindex(cols).values
+            boots.append(np.interp(dose1, cols, m) - m[0])
+        lo, hi = np.percentile(boots, [2.5, 97.5])
         rr = real[(real.system == s) & (real.day == 1)].iloc[0]
-        rows.append({"variant": v, "system": s, "dose": dose1, "pred_excess": pred, "real_excess": float(rr.excess),
-                     "real_lo": float(rr.excess_lo), "real_hi": float(rr.excess_hi)})
+        rows.append({"variant": v, "system": s, "dose": dose1, "pred_excess": pred, "pred_lo": float(lo), "pred_hi": float(hi),
+                     "real_excess": float(rr.excess), "real_lo": float(rr.excess_lo), "real_hi": float(rr.excess_hi)})
     calib = pd.DataFrame(rows)
     calib.to_csv(PAPER / "calib.csv", index=False)
     num["calib"] = calib.to_dict(orient="records")
-    lines = [r"\begin{tabular}{llrr}", r"\toprule", r"Stain & System & Predicted excess & Real excess (95\% CI) \\", r"\midrule"]
+    lines = [r"\begin{tabular}{llrr}", r"\toprule", r"Stain & System & Predicted excess (95\% CI) & Real excess (95\% CI) \\", r"\midrule"]
     for v in variants:
         for _, r in calib[calib.variant == v].iterrows():
-            lines.append(f"{vname[v]} & {r.system.replace('PAD-E-siglip2', 'PAD-E-SigLIP').replace('PAD-E-qwen', 'PAD-E-Qwen')} & {pct(r.pred_excess, 1)} & "
+            lines.append(f"{vname[v]} & {r.system.replace('PAD-E-siglip2', 'PAD-E-SigLIP').replace('PAD-E-qwen', 'PAD-E-Qwen')} & {pct(r.pred_excess, 1)} [{pct(r.pred_lo, 1)}, {pct(r.pred_hi, 1)}] & "
                          f"{pct(r.real_excess, 1)} [{pct(r.real_lo, 1)}, {pct(r.real_hi, 1)}] \\\\")
         if lines[-1] != r"\midrule":
             lines.append(r"\midrule")
@@ -221,7 +233,27 @@ def main():
 
     # ---------------- mitigations
     summ = pd.read_csv(mit_dir / "padA_summary.csv")
-    g = summ.groupby(["arch", "mit"])[["apcer_test", "bpcer_stress8", "bpcer_stress12", "bpcer_stress16"]].mean()
+    # StainStress BPCER recomputed on the same 96 test-only finger sources as Table 2 (the Kaggle summary
+    # used all 200 sources, including PAD-A's D0 training crops and thumbs)
+    crops_all = pd.read_csv(ROOT / "crops_manifest.csv")
+    split_of = dict(zip(crops_all.image_id, crops_all.split))
+    srows = []
+    for d in sorted(mit_dir.glob("PAD-A-*-M*-s*")):
+        arch, mit, seed = d.name[len("PAD-A-"):].rsplit("-", 2)
+        bf = pd.read_csv(d / "bonafide_scores.csv")
+        t = thr_of(d / "attack_scores.csv")
+        st = bf[bf.stress_level.notna()].copy()
+        st = st[(st.src_crop_id.map(split_of) == "test") & (st.finger != "thumb")]
+        for lvl in (8, 12, 16):
+            g_ = st[st.stress_level == lvl]
+            srows.append({"arch": arch, "mit": mit, "seed": seed, "level": lvl, "n": len(g_),
+                          "bpcer": float((g_.score < t).mean())})
+    srows = pd.DataFrame(srows)
+    num["padA_stress_n"] = int(srows.n.max())
+    sp = srows.pivot_table(index=["arch", "mit"], columns="level", values="bpcer", aggfunc="mean")
+    g = summ.groupby(["arch", "mit"])[["apcer_test"]].mean()
+    for lvl in (8, 12, 16):
+        g[f"bpcer_stress{lvl}"] = sp[lvl]
     d1 = mit_real[mit_real.day == 1].groupby(["system", "mit"])[["bpcer_t", "bpcer_c", "excess"]].mean()
     lines = [r"\begin{tabular}{llrrrrrr}", r"\toprule",
              r" & & & \multicolumn{3}{c}{StainStress BPCER} & \multicolumn{2}{c}{Real D1 BPCER} \\",
