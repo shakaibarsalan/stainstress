@@ -21,9 +21,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(SELFPILOT_DIR))
     ap.add_argument("--systems", default="PAD-D,PAD-E-siglip2")
+    ap.add_argument("--stress-dir", default="stain/stress", help="relative to --root")
+    ap.add_argument("--out-dir", default="stain/stress_scores", help="relative to --root")
     a = ap.parse_args()
     root = Path(a.root)
-    stress = pd.read_csv(root / "stain/stress/stress_manifest.csv")
+    stress = pd.read_csv(root / a.stress_dir / "stress_manifest.csv")
     # src_image_id there is the source PHOTO; the source crop is image_id without the _ssNN suffix
     stress["src_crop_id"] = stress["image_id"].str.replace(r"_ss\d+$", "", regex=True)
     crops = pd.read_csv(root / "crops_manifest.csv")
@@ -34,7 +36,7 @@ def main():
     split_of = dict(zip(crops.image_id, crops.split))
     table = pd.concat([src, stress], ignore_index=True).assign(label=1)
     table["src_split"] = table["src_crop_id"].map(split_of)
-    out_dir = root / "stain" / "stress_scores"
+    out_dir = root / a.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     for system in a.systems.split(","):
