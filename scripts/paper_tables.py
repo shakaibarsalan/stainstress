@@ -190,7 +190,7 @@ def main():
             num[f"appear_{tag or 'orig'}"] = vals
     lines.append(r"\midrule")
     b0 = pd.read_csv(cal_dir / "real_treated_did.csv").query("day == 1").b_iqr_d0.median()
-    lines.append(f"unstained source crops & 0 & 0 & 0 & {b0:.1f} \\\\")
+    lines.append(f"real D0 crops, treated fingers (unstained) & 0 & 0 & 0 & {b0:.1f} \\\\")
     num["b_iqr_d0"] = float(b0)
     lines += [r"\bottomrule", r"\end{tabular}"]
     (PAPER / "appear.tex").write_text("\n".join(lines), encoding="utf-8")
