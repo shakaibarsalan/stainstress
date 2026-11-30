@@ -34,8 +34,8 @@ The crop identifiers that remain in the score CSVs (for example `SP01_D1_P1_L_sl
 The scripts read their inputs from `$MEHNDIPRINT_DATA/selfpilot`, so point that at the released `data/` folder once:
 
 ```bash
-# install the package (either tool works)
-uv sync            # or: pip install -e .
+# install the package (Python 3.12 or newer; uv fetches it for you)
+uv sync            # or, inside a Python 3.12+ environment: pip install -e .
 
 # make the released data visible where the scripts look for it
 ln -s data selfpilot
