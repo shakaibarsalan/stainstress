@@ -1,0 +1,24 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+The data in this repository (the data/ directory: the fitted stain model, all
+per-crop and attack scores, the colour calibration tables, and the colorimetry
+measurements) is licensed under the Creative Commons Attribution 4.0
+International License.
+
+You are free to share and adapt this data for any purpose, including
+commercially, provided you give appropriate credit, link to the license, and
+indicate if changes were made.
+
+Attribution:
+  Muhammad Shakaib Arsalan and Tayaba Anjum, "Henna Is Not a Spoof:
+  Calibrating a Synthetic Stress Test for Contactless Fingerprint PAD against a
+  Self-Experiment" (2026).
+
+The full legal text of the license is available at:
+  https://creativecommons.org/licenses/by/4.0/legalcode
+
+A human-readable summary is at:
+  https://creativecommons.org/licenses/by/4.0/
+
+The code in this repository is licensed separately under the MIT License; see
+LICENSE.
