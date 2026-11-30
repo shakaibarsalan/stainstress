@@ -26,5 +26,5 @@ HAND_LANDMARKER_PATH = MODELS_DIR / "hand_landmarker.task"
 # Attendify's AI service (the researcher's deployed product), used as a black-box
 # quality gate and matcher. Conflict of interest is disclosed in the paper.
 ATTENDIFY_AI_SERVICE = Path(
-    os.environ.get("ATTENDIFY_AI_SERVICE", "ai-service")
+    os.environ.get("ATTENDIFY_AI_SERVICE", "attendify-ai-service")
 )
