@@ -2,7 +2,7 @@
 
 Code, the fitted stain model, and per-crop scores for the paper:
 
-**Henna Is Not a Spoof: Calibrating a Synthetic Stress Test for Contactless Fingerprint PAD against a Self-Experiment**
+**Is Henna Mistaken for a Spoof? Calibrating a Synthetic Stress Test for Contactless Fingerprint PAD against a Self-Experiment**
 Muhammad Shakaib Arsalan, Tayaba Anjum.
 arXiv ID added here after announcement.
 
@@ -67,7 +67,7 @@ The sample-quality module cites NFIQ 2 (public domain) as a reference measure an
 
 ```bibtex
 @misc{arsalan_stainstress,
-  title  = {Henna Is Not a Spoof: Calibrating a Synthetic Stress Test for Contactless Fingerprint PAD against a Self-Experiment},
+  title  = {Is Henna Mistaken for a Spoof? Calibrating a Synthetic Stress Test for Contactless Fingerprint PAD against a Self-Experiment},
   author = {Arsalan, Muhammad Shakaib and Anjum, Tayaba},
   year   = {2026},
   note   = {arXiv ID added after announcement}
