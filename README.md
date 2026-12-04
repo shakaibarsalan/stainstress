@@ -48,7 +48,7 @@ uv run --with matplotlib python scripts/paper_figure.py
 
 On Windows, instead of the symlink, either copy `data` to a folder named `selfpilot` inside some directory and set `MEHNDIPRINT_DATA` to that directory, or create the link with `mklink /D selfpilot data`.
 
-What reproduces and what does not, stated honestly:
+What reproduces and what does not:
 
 * The real-henna table, the StainStress curves, the colour calibration table, and Figure 1 all regenerate from the released scores.
 * The mitigation table (M0 to M4) also needs `crops_manifest.csv` to recompute the test-only split, and that file is derived from the private crops and is not released. `scripts/paper_tables.py` writes the other tables first and then stops at that step. The final mitigation values are in `data/paper_tables/real_padA_mitigations.csv` and `data/paper_tables/numbers.json`.
