@@ -1,0 +1,7 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+{"epoch": 0, "train_loss": 0.7133041768522056}
+{"epoch": 1, "train_loss": 0.324744407856335}
+{"epoch": 2, "train_loss": 0.052551388401886334}
+{"epoch": 3, "train_loss": 0.03517425394740518}
+{"epoch": 4, "train_loss": 0.004581356616425772}
+{"epoch": 5, "train_loss": 0.008423959480088814}

@@ -1,0 +1,46 @@
+{
+ "args": {
+  "bonafide": "/tmp/mehndiprint-data/crops_manifest_resolved.csv",
+  "out": "/kaggle/working/scores/PAD-A-mobilenetv3_small_100-M2-s2",
+  "protocol": "baseline",
+  "arch": "mobilenetv3_small_100",
+  "system": "PAD-A-mobilenetv3_small_100-M2",
+  "variant": "v0-M2",
+  "epochs": 6,
+  "batch_size": 64,
+  "lr": 0.001,
+  "seed": 2,
+  "workers": 2,
+  "limit_attacks": 0,
+  "mitigation": "M2",
+  "stain_model": "/kaggle/input/datasets/<user>/mehndiprint-pada-data/stain/k_henna_SP01.json",
+  "stain_p": 0.5,
+  "dose_from": null
+ },
+ "log": [
+  {
+   "epoch": 0,
+   "train_loss": 0.7641593963357227
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.8886993936096375
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.042508004453184756
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.013782337679089044
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.008618281711509601
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.004562714923307434
+  }
+ ]
+}

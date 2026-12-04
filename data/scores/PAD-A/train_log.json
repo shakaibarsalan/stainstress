@@ -1,0 +1,46 @@
+{
+ "args": {
+  "bonafide": "crops_manifest.csv",
+  "out": "PAD-A",
+  "protocol": "baseline",
+  "arch": "mobilenetv3_small_100",
+  "system": "PAD-A",
+  "variant": "v0-M0",
+  "epochs": 6,
+  "batch_size": 64,
+  "lr": 0.001,
+  "seed": 0,
+  "workers": 0,
+  "limit_attacks": 0,
+  "mitigation": "M0",
+  "stain_model": null,
+  "stain_p": 0.5,
+  "dose_from": null
+ },
+ "log": [
+  {
+   "epoch": 0,
+   "train_loss": 0.5976020261428802
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.16463121116323212
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.1018333005798426
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.026380160256280556
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.011063607777550142
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.015070276093555967
+  }
+ ]
+}

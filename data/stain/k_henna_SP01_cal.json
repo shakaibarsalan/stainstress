@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "k_henna": [
+  -0.10197920175946852,
+  0.3914685486895727,
+  0.9145231641655565
+ ],
+ "channel_order": "RGB",
+ "space": "OD",
+ "source": "Step 4 calibration: unit of SP01 D1 crop-space DiD OD shift (treated L vs D0, minus control R)"
+}

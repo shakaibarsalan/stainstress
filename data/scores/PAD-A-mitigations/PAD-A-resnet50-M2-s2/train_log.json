@@ -1,0 +1,46 @@
+{
+ "args": {
+  "bonafide": "/tmp/mehndiprint-data/crops_manifest_resolved.csv",
+  "out": "/kaggle/working/scores/PAD-A-resnet50-M2-s2",
+  "protocol": "baseline",
+  "arch": "resnet50",
+  "system": "PAD-A-resnet50-M2",
+  "variant": "v0-M2",
+  "epochs": 6,
+  "batch_size": 64,
+  "lr": 0.001,
+  "seed": 2,
+  "workers": 2,
+  "limit_attacks": 0,
+  "mitigation": "M2",
+  "stain_model": "/kaggle/input/datasets/<user>/mehndiprint-pada-data/stain/k_henna_SP01.json",
+  "stain_p": 0.5,
+  "dose_from": null
+ },
+ "log": [
+  {
+   "epoch": 0,
+   "train_loss": 0.42641575607630583
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.01246971885195455
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.0019852925595399496
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.0026756825513386813
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.005981444215783766
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.0011071125671019996
+  }
+ ]
+}

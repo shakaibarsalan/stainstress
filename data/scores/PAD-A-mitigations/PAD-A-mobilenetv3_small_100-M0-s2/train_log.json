@@ -1,0 +1,46 @@
+{
+ "args": {
+  "bonafide": "/tmp/mehndiprint-data/crops_manifest_resolved.csv",
+  "out": "/kaggle/working/scores/PAD-A-mobilenetv3_small_100-M0-s2",
+  "protocol": "baseline",
+  "arch": "mobilenetv3_small_100",
+  "system": "PAD-A-mobilenetv3_small_100-M0",
+  "variant": "v0-M0",
+  "epochs": 6,
+  "batch_size": 64,
+  "lr": 0.001,
+  "seed": 2,
+  "workers": 2,
+  "limit_attacks": 0,
+  "mitigation": "M0",
+  "stain_model": null,
+  "stain_p": 0.5,
+  "dose_from": null
+ },
+ "log": [
+  {
+   "epoch": 0,
+   "train_loss": 0.7133041768522056
+  },
+  {
+   "epoch": 1,
+   "train_loss": 0.324744407856335
+  },
+  {
+   "epoch": 2,
+   "train_loss": 0.052551388401886334
+  },
+  {
+   "epoch": 3,
+   "train_loss": 0.03517425394740518
+  },
+  {
+   "epoch": 4,
+   "train_loss": 0.004581356616425772
+  },
+  {
+   "epoch": 5,
+   "train_loss": 0.008423959480088814
+  }
+ ]
+}

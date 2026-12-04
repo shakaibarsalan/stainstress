@@ -1,0 +1,23 @@
+{
+ "k_henna": [
+  -0.10197920175946852,
+  0.3914685486895727,
+  0.9145231641655565
+ ],
+ "levels": [
+  2,
+  4,
+  6,
+  8,
+  12,
+  16
+ ],
+ "seed": 0,
+ "select": "unstained",
+ "furrow_pool": false,
+ "source_manifest": "..\\mehndiprint-data\\selfpilot\\crops_manifest.csv",
+ "n_source": 200,
+ "n_rows": 1200,
+ "failures": [],
+ "n_not_reached": 0
+}
